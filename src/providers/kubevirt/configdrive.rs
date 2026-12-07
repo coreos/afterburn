@@ -138,9 +138,9 @@ impl NetworkData {
             File::open(&network_config_path).context("failed to open network-config file")?;
         let reader = BufReader::new(file);
 
-        // serde_yaml can parse both YAML and JSON
+        // serde-saphyr can parse both YAML and JSON
         let config: NetworkData =
-            serde_yaml::from_reader(reader).context("failed to parse network-config file")?;
+            serde_saphyr::from_reader(reader).context("failed to parse network-config file")?;
 
         Ok(Some(config))
     }

@@ -73,14 +73,14 @@ impl VmwareProvider {
             // The data can either be JSON or YAML, but since JSON is a subset of
             // YAML we don't need to try serde_json::from_str here.
             let netplan_config_unfiltered: serde_json::Value =
-                serde_yaml::from_str(metadata).context("invalid YAML/JSON metadata")?;
+                serde_saphyr::from_str(metadata).context("invalid YAML/JSON metadata")?;
             // Only the "network" key is allowed to be present.
             // We use the json! macro but this is only about creating a serde value::Value,
             // even though its name sounds like it would create JSON.
             let netplan_config_filtered = json!({
                 "network": netplan_config_unfiltered.get("network").context("no 'network' key found")?
             });
-            Ok(Some(serde_yaml::to_string(&netplan_config_filtered)?))
+            Ok(Some(serde_saphyr::to_string(&netplan_config_filtered)?))
         } else {
             Ok(None)
         }

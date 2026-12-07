@@ -264,50 +264,50 @@ fn test_netplan_config_static() {
     let netplan = netplan.unwrap();
 
     // Parse the YAML to verify its structure
-    let parsed: serde_yaml::Value = serde_yaml::from_str(&netplan).expect("invalid YAML");
+    let parsed: serde_json::Value = serde_saphyr::from_str(&netplan).expect("invalid YAML");
 
     // Check network configuration
     let network = &parsed["network"];
-    assert!(network.is_mapping());
+    assert!(network.is_object());
 
     // Check ethernet interfaces
     let ethernets = &network["ethernets"];
-    assert!(ethernets.is_mapping());
+    assert!(ethernets.is_object());
 
     // Check eth0 configuration
     let eth0 = &ethernets["eth0"];
-    assert!(eth0.is_mapping());
+    assert!(eth0.is_object());
 
     // Verify static addresses
-    let addresses = eth0["addresses"].as_sequence().unwrap();
-    assert!(addresses.contains(&serde_yaml::Value::String("192.168.1.1/24".into())));
-    assert!(addresses.contains(&serde_yaml::Value::String(
+    let addresses = eth0["addresses"].as_array().unwrap();
+    assert!(addresses.contains(&serde_json::Value::String("192.168.1.1/24".into())));
+    assert!(addresses.contains(&serde_json::Value::String(
         "2001:db8:85a3::8a2e:370:0/24".into()
     )));
 
     // Verify nameservers
     let nameservers = &eth0["nameservers"]["addresses"];
     assert!(nameservers
-        .as_sequence()
+        .as_array()
         .unwrap()
-        .contains(&serde_yaml::Value::String("1.1.1.1".into())));
+        .contains(&serde_json::Value::String("1.1.1.1".into())));
     assert!(nameservers
-        .as_sequence()
+        .as_array()
         .unwrap()
-        .contains(&serde_yaml::Value::String("8.8.8.8".into())));
+        .contains(&serde_json::Value::String("8.8.8.8".into())));
 
     let eth1 = &ethernets["eth1"];
-    assert!(eth1.is_mapping());
+    assert!(eth1.is_object());
 
     let nameservers = &eth1["nameservers"]["addresses"];
     assert!(nameservers
-        .as_sequence()
+        .as_array()
         .unwrap()
-        .contains(&serde_yaml::Value::String("1.1.1.1".into())));
+        .contains(&serde_json::Value::String("1.1.1.1".into())));
     assert!(nameservers
-        .as_sequence()
+        .as_array()
         .unwrap()
-        .contains(&serde_yaml::Value::String("8.8.8.8".into())));
+        .contains(&serde_json::Value::String("8.8.8.8".into())));
 }
 
 #[test]
@@ -320,7 +320,7 @@ fn test_netplan_config_dhcp() {
     let netplan = netplan.unwrap();
 
     // Parse the YAML to verify its structure
-    let parsed: serde_yaml::Value = serde_yaml::from_str(&netplan).expect("invalid YAML");
+    let parsed: serde_json::Value = serde_saphyr::from_str(&netplan).expect("invalid YAML");
 
     // Check network configuration
     let network = &parsed["network"];
@@ -328,18 +328,18 @@ fn test_netplan_config_dhcp() {
     let eth0 = &ethernets["eth0"];
 
     // Verify DHCP configuration
-    assert_eq!(eth0["dhcp4"], serde_yaml::Value::Bool(true));
+    assert_eq!(eth0["dhcp4"], serde_json::Value::Bool(true));
 
     // Verify nameservers
     let nameservers = &eth0["nameservers"]["addresses"];
     assert!(nameservers
-        .as_sequence()
+        .as_array()
         .unwrap()
-        .contains(&serde_yaml::Value::String("1.1.1.1".into())));
+        .contains(&serde_json::Value::String("1.1.1.1".into())));
     assert!(nameservers
-        .as_sequence()
+        .as_array()
         .unwrap()
-        .contains(&serde_yaml::Value::String("8.8.8.8".into())));
+        .contains(&serde_json::Value::String("8.8.8.8".into())));
 }
 
 #[test]
@@ -351,12 +351,12 @@ fn test_netplan_config_dhcp_dual() {
     assert!(netplan.is_some());
     let netplan = netplan.unwrap();
 
-    let parsed: serde_yaml::Value = serde_yaml::from_str(&netplan).expect("invalid YAML");
+    let parsed: serde_json::Value = serde_saphyr::from_str(&netplan).expect("invalid YAML");
     let eth0 = &parsed["network"]["ethernets"]["eth0"];
 
     // Dual-stack DHCP enables both families in netplan.
-    assert_eq!(eth0["dhcp4"], serde_yaml::Value::Bool(true));
-    assert_eq!(eth0["dhcp6"], serde_yaml::Value::Bool(true));
+    assert_eq!(eth0["dhcp4"], serde_json::Value::Bool(true));
+    assert_eq!(eth0["dhcp6"], serde_json::Value::Bool(true));
 }
 
 #[test]
