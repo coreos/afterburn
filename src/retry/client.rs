@@ -81,7 +81,8 @@ impl Deserializer for Yaml {
         T: serde::de::DeserializeOwned,
         R: Read,
     {
-        serde_saphyr::from_reader(r).context("failed yaml deserialization")
+        serde_saphyr::from_reader_with_options(r, crate::util::yaml_compat_options())
+            .context("failed yaml deserialization")
     }
     fn content_type(&self) -> header::HeaderValue {
         header::HeaderValue::from_static("application/x-yaml; charset=utf-8")

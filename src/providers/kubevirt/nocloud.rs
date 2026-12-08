@@ -233,7 +233,8 @@ impl NetworkConfig {
 
         // serde-saphyr can parse both YAML and JSON
         let config: NetworkConfig =
-            serde_saphyr::from_reader(reader).context("failed to parse network-config file")?;
+            serde_saphyr::from_reader_with_options(reader, crate::util::yaml_compat_options())
+                .context("failed to parse network-config file")?;
 
         Ok(Some(config))
     }
@@ -542,5 +543,57 @@ impl NetworkConfigV2 {
         }
 
         Ok(interfaces)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::util::yaml_compat_options;
+    use std::io::Cursor;
+
+    #[test]
+    fn test_v1_interface_name_on() {
+        // YAML 1.1 would treat `on` as a boolean; keep it as a string so the
+        // untagged V1 enum still matches.
+        let yaml = r#"
+version: 1
+config:
+  - type: physical
+    name: on
+    subnets:
+      - type: dhcp
+"#;
+        let config: NetworkConfig = serde_saphyr::from_reader_with_options(
+            Cursor::new(yaml.as_bytes()),
+            yaml_compat_options(),
+        )
+        .expect("parse network-config");
+        let interfaces = config.to_interfaces().expect("to interfaces");
+        assert_eq!(interfaces.len(), 1);
+        assert_eq!(interfaces[0].name.as_deref(), Some("on"));
+        assert_eq!(interfaces[0].dhcp, Some(crate::network::DhcpSetting::V4));
+    }
+
+    #[test]
+    fn test_v1_interface_name_underscored_number() {
+        // Underscored numeric scalars must stay strings so untagged V1 matching
+        // does not fall through to an empty V2 config.
+        let yaml = r#"
+version: 1
+config:
+  - type: physical
+    name: 1_000
+    subnets:
+      - type: dhcp
+"#;
+        let config: NetworkConfig = serde_saphyr::from_reader_with_options(
+            Cursor::new(yaml.as_bytes()),
+            yaml_compat_options(),
+        )
+        .expect("parse network-config");
+        let interfaces = config.to_interfaces().expect("to interfaces");
+        assert_eq!(interfaces.len(), 1);
+        assert_eq!(interfaces[0].name.as_deref(), Some("1_000"));
     }
 }

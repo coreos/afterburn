@@ -3,6 +3,7 @@
 //! This uses the guest->host backdoor protocol for introspection.
 
 use super::VmwareProvider;
+use crate::util::yaml_compat_options;
 use anyhow::{bail, Context, Result};
 use base64::{engine::general_purpose, Engine as _};
 use libflate::gzip::Decoder;
@@ -73,7 +74,8 @@ impl VmwareProvider {
             // The data can either be JSON or YAML, but since JSON is a subset of
             // YAML we don't need to try serde_json::from_str here.
             let netplan_config_unfiltered: serde_json::Value =
-                serde_saphyr::from_str(metadata).context("invalid YAML/JSON metadata")?;
+                serde_saphyr::from_str_with_options(metadata, yaml_compat_options())
+                    .context("invalid YAML/JSON metadata")?;
             // Only the "network" key is allowed to be present.
             // We use the json! macro but this is only about creating a serde value::Value,
             // even though its name sounds like it would create JSON.
@@ -158,6 +160,44 @@ fn test_netplan_dhcp() {
     let provider = VmwareProvider::new_from_metadata(metadata.to_owned()).unwrap();
     let netplan_config = provider.parse_netplan_config().unwrap().unwrap();
     assert_eq!(netplan_config, metadata);
+}
+
+#[test]
+fn test_netplan_activation_mode_off() {
+    let metadata = r#"network:
+  version: 2
+  ethernets:
+    eth1:
+      activation-mode: off
+"#;
+    let provider = VmwareProvider::new_from_metadata(metadata.to_owned()).unwrap();
+    let netplan_config = provider.parse_netplan_config().unwrap().unwrap();
+    let parsed: serde_json::Value =
+        serde_saphyr::from_str_with_options(&netplan_config, yaml_compat_options()).unwrap();
+    assert_eq!(
+        parsed["network"]["ethernets"]["eth1"]["activation-mode"],
+        serde_json::Value::String("off".into())
+    );
+}
+
+#[test]
+fn test_netplan_leading_zero_password() {
+    let metadata = r#"network:
+  version: 2
+  wifis:
+    wlan0:
+      access-points:
+        "home":
+          password: 0123456789
+"#;
+    let provider = VmwareProvider::new_from_metadata(metadata.to_owned()).unwrap();
+    let netplan_config = provider.parse_netplan_config().unwrap().unwrap();
+    let parsed: serde_json::Value =
+        serde_saphyr::from_str_with_options(&netplan_config, yaml_compat_options()).unwrap();
+    assert_eq!(
+        parsed["network"]["wifis"]["wlan0"]["access-points"]["home"]["password"],
+        serde_json::Value::String("0123456789".into())
+    );
 }
 
 #[test]
