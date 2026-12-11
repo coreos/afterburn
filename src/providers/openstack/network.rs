@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{anyhow, Context, Result};
 use openssh_keys::PublicKey;
 use serde::Deserialize;
 
@@ -59,17 +59,17 @@ impl OpenstackProviderNetwork {
         let mut keys = Vec::new();
         if let Some(keys_list) = keys_list {
             for l in keys_list.lines() {
-                let tokens: Vec<&str> = l.split('=').collect();
-                if tokens.len() != 2 {
-                    bail!("error parsing keyID");
-                }
+                // "<index>=<key name>"; the name may contain '=' itself
+                let (index, _) = l
+                    .split_once('=')
+                    .ok_or_else(|| anyhow!("error parsing keyID"))?;
                 let key: String = self
                     .client
                     .get(
                         retry::Raw,
                         OpenstackProviderNetwork::ec2_endpoint_for(&format!(
                             "public-keys/{}/openssh-key",
-                            tokens[0]
+                            index
                         )),
                     )
                     .send()?
