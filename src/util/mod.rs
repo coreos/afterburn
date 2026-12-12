@@ -29,6 +29,9 @@ pub use self::dhcp::DhcpOption;
 mod mount;
 pub(crate) use mount::{mount_ro, unmount};
 
+mod yaml;
+pub(crate) use yaml::{compat_options as yaml_compat_options, deserialize_null_default};
+
 /// Atomically write `contents` to `path` with the given Unix mode.
 ///
 /// The data is written to a temporary file in the same directory, its

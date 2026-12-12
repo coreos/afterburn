@@ -288,11 +288,13 @@ fn test_netplan_config() {
 
     let body = fs::read("./tests/fixtures/hetzner/network-config.yaml")
         .expect("Unable to read network-config fixture");
-    let expected = String::from_utf8(
+    let expected_yaml = String::from_utf8(
         fs::read("./tests/fixtures/hetzner/netplan-config.yaml")
             .expect("Unable to read network-config fixture"),
     )
     .unwrap();
+    let expected: serde_json::Value =
+        serde_saphyr::from_str(&expected_yaml).expect("invalid expected netplan YAML");
 
     let mock_metadata = server
         .mock("GET", endpoint_network_config)
@@ -301,8 +303,10 @@ fn test_netplan_config() {
         .expect(1)
         .create();
 
-    let actual = provider.netplan_config().unwrap().unwrap();
+    let actual_yaml = provider.netplan_config().unwrap().unwrap();
     mock_metadata.assert();
+    let actual: serde_json::Value =
+        serde_saphyr::from_str(&actual_yaml).expect("invalid generated netplan YAML");
 
     assert_eq!(actual, expected);
 }

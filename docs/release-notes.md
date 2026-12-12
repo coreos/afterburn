@@ -25,6 +25,8 @@ Packaging changes:
 - Require Rust ≥ 1.89.0 (needed to adopt serde-saphyr 2.x when replacing
   deprecated serde_yaml / unmaintained unsafe-libyaml; Fedora ships
   serde-saphyr 2.2.0, which requires Rust 1.89+)
+- Replace deprecated `serde_yaml`/`unsafe-libyaml` with `serde-saphyr`
+  (RUSTSEC-2024-0449).
 
 ## Afterburn 5.11.0
 
