@@ -7,7 +7,7 @@ One-shot agent for cloud-like platforms. Retrieves instance metadata (attributes
 - **Language**: Rust (edition 2021, MSRV 1.89.0)
 - **CLI**: clap v4 (derive)
 - **HTTP**: reqwest (blocking)
-- **Serialization**: serde, serde_json, serde_yaml, serde-xml-rs
+- **Serialization**: serde, serde_json, serde-saphyr, serde-xml-rs
 - **Logging**: slog (structured logging)
 - **Error Handling**: anyhow
 - **Testing**: Built-in #[test] + mockito for HTTP mocking

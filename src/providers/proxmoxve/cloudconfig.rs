@@ -1,6 +1,7 @@
 use crate::{
     network::{self, dracut_addr, DhcpSetting, NetworkRoute},
     providers::MetadataProvider,
+    util::{deserialize_null_default, yaml_compat_options},
 };
 use anyhow::{Context, Result};
 use ipnetwork::IpNetwork;
@@ -34,7 +35,7 @@ pub struct ProxmoxVECloudMetaData {
 #[derive(Debug, Deserialize)]
 pub struct ProxmoxVECloudUserData {
     pub hostname: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub ssh_authorized_keys: Vec<String>,
 }
 
@@ -43,6 +44,8 @@ pub struct ProxmoxVECloudVendorData {}
 
 #[derive(Debug, Deserialize)]
 pub struct ProxmoxVECloudNetworkConfig {
+    // Absent `config` must still fail; only coerce YAML null to an empty list.
+    #[serde(deserialize_with = "deserialize_null_default")]
     pub config: Vec<ProxmoxVECloudNetworkConfigEntry>,
 }
 
@@ -52,9 +55,9 @@ pub struct ProxmoxVECloudNetworkConfigEntry {
     pub network_type: String,
     pub name: Option<String>,
     pub mac_address: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub address: Vec<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub subnets: Vec<ProxmoxVECloudNetworkConfigSubnet>,
 }
 
@@ -75,8 +78,9 @@ impl ProxmoxVECloudConfig {
 
         if let Some(first_line) = raw_user_data.split('\n').next() {
             if first_line.starts_with("#cloud-config") {
-                user_data = serde_yaml::from_str(&raw_user_data)
-                    .context("failed to parse user-data as YAML")?;
+                user_data =
+                    serde_saphyr::from_str_with_options(&raw_user_data, yaml_compat_options())
+                        .context("failed to parse user-data as YAML")?;
             }
         }
 
@@ -88,17 +92,20 @@ impl ProxmoxVECloudConfig {
 
         Ok(Self {
             user_data,
-            meta_data: serde_yaml::from_reader(
+            meta_data: serde_saphyr::from_reader_with_options(
                 File::open(path.join("meta-data")).context("failed to open meta-data file")?,
+                yaml_compat_options(),
             )
             .context("failed to parse meta-data as YAML")?,
-            vendor_data: serde_yaml::from_reader(
+            vendor_data: serde_saphyr::from_reader_with_options(
                 File::open(path.join("vendor-data")).context("failed to open vendor-data file")?,
+                yaml_compat_options(),
             )
             .context("failed to parse vendor-data as YAML")?,
-            network_config: serde_yaml::from_reader(
+            network_config: serde_saphyr::from_reader_with_options(
                 File::open(path.join("network-config"))
                     .context("failed to open network-config file")?,
+                yaml_compat_options(),
             )
             .context("failed to parse network-config as YAML")?,
         })
@@ -272,12 +279,10 @@ impl MetadataProvider for ProxmoxVECloudConfig {
     fn netplan_config(&self) -> Result<Option<String>> {
         // Convert network config to netplan format
         if let Ok(networks) = self.networks() {
-            let mut netplan = serde_yaml::Mapping::new();
-            let mut network = serde_yaml::Mapping::new();
-            let mut ethernets = serde_yaml::Mapping::new();
+            let mut ethernets = serde_json::Map::new();
 
             for iface in networks {
-                let mut eth_config = serde_yaml::Mapping::new();
+                let mut eth_config = serde_json::Map::new();
 
                 // Add DHCP settings
                 if let Some(dhcp) = iface.dhcp {
@@ -311,22 +316,22 @@ impl MetadataProvider for ProxmoxVECloudConfig {
                         iface.nameservers.iter().map(|ns| ns.to_string()).collect();
                     eth_config.insert(
                         "nameservers".into(),
-                        serde_yaml::Value::Mapping(serde_yaml::Mapping::from_iter(vec![(
-                            "addresses".into(),
-                            nameservers.into(),
-                        )])),
+                        serde_json::json!({ "addresses": nameservers }),
                     );
                 }
 
                 if let Some(name) = iface.name {
-                    ethernets.insert(name.into(), eth_config.into());
+                    ethernets.insert(name, eth_config.into());
                 }
             }
 
-            network.insert("ethernets".into(), ethernets.into());
-            netplan.insert("network".into(), network.into());
+            let netplan = serde_json::json!({
+                "network": {
+                    "ethernets": ethernets,
+                }
+            });
 
-            Ok(Some(serde_yaml::to_string(&netplan)?))
+            Ok(Some(serde_saphyr::to_string(&netplan)?))
         } else {
             Ok(None)
         }

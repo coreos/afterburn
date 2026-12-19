@@ -133,10 +133,10 @@ impl MetadataProvider for HetznerProvider {
     fn netplan_config(&self) -> Result<Option<String>> {
         let networks = self.networks()?;
 
-        let mut ethernets = serde_yaml::Mapping::new();
+        let mut ethernets = serde_json::Map::new();
 
         for iface in networks {
-            let mut eth_config = serde_yaml::Mapping::new();
+            let mut eth_config = serde_json::Map::new();
             let Some(name) = iface.name else {
                 warn!("Skipping interface, no name specified: {iface:?}");
                 continue;
@@ -168,14 +168,14 @@ impl MetadataProvider for HetznerProvider {
             }
 
             if !iface.routes.is_empty() {
-                let routes: Vec<serde_yaml::Value> = iface
+                let routes: Vec<serde_json::Value> = iface
                     .routes
                     .iter()
                     .map(|route| {
-                        let mut route_map = serde_yaml::Mapping::new();
+                        let mut route_map = serde_json::Map::new();
                         route_map.insert("to".into(), route.destination.to_string().into());
                         route_map.insert("via".into(), route.gateway.to_string().into());
-                        serde_yaml::Value::Mapping(route_map)
+                        serde_json::Value::Object(route_map)
                     })
                     .collect();
                 eth_config.insert("routes".into(), routes.into());
@@ -189,23 +189,21 @@ impl MetadataProvider for HetznerProvider {
                     .collect();
                 eth_config.insert(
                     "nameservers".into(),
-                    serde_yaml::Value::Mapping(serde_yaml::Mapping::from_iter([(
-                        "addresses".into(),
-                        nameservers.into(),
-                    )])),
+                    serde_json::json!({ "addresses": nameservers }),
                 );
             }
 
-            ethernets.insert(name.into(), eth_config.into());
+            ethernets.insert(name, eth_config.into());
         }
 
-        let network = serde_yaml::Mapping::from_iter([
-            ("version".into(), 2.into()),
-            ("ethernets".into(), ethernets.into()),
-        ]);
-        let netplan = serde_yaml::Mapping::from_iter([("network".into(), network.into())]);
+        let netplan = serde_json::json!({
+            "network": {
+                "version": 2,
+                "ethernets": ethernets,
+            }
+        });
 
-        Ok(Some(serde_yaml::to_string(&netplan)?))
+        Ok(Some(serde_saphyr::to_string(&netplan)?))
     }
 
     fn rd_network_kargs(&self) -> Result<Option<String>> {
@@ -439,7 +437,7 @@ mod tests {
     fn test_metadata_deserialize() {
         let body = fs::read("./tests/fixtures/hetzner/metadata.yaml")
             .expect("Unable to read metadata fixture");
-        let meta: Metadata = serde_yaml::from_slice(body.as_slice()).unwrap();
+        let meta: Metadata = serde_saphyr::from_slice(body.as_slice()).unwrap();
 
         assert_eq!(meta.availability_zone.unwrap(), "hel1-dc2");
         assert_eq!(meta.hostname.unwrap(), "my-server");
@@ -453,7 +451,7 @@ mod tests {
         let body = fs::read("./tests/fixtures/hetzner/private-networks.yaml")
             .expect("Unable to read metadata fixture");
         let private_networks: Vec<PrivateNetwork> =
-            serde_yaml::from_slice(body.as_slice()).unwrap();
+            serde_saphyr::from_slice(body.as_slice()).unwrap();
 
         assert_eq!(private_networks.len(), 2);
         assert_eq!(private_networks[0].ip.clone().unwrap(), "10.0.0.2");
@@ -464,7 +462,7 @@ mod tests {
     fn test_network_config_deserialize() {
         let body = fs::read("./tests/fixtures/hetzner/network-config.yaml")
             .expect("Unable to read network-config fixture");
-        let network_config: NetworkConfig = serde_yaml::from_slice(body.as_slice()).unwrap();
+        let network_config: NetworkConfig = serde_saphyr::from_slice(body.as_slice()).unwrap();
 
         assert_eq!(network_config.config.len(), 1);
 

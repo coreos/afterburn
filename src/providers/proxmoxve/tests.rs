@@ -53,6 +53,46 @@ fn test_ssh_keys() {
 }
 
 #[test]
+fn test_empty_ssh_authorized_keys() {
+    // `ssh_authorized_keys:` (YAML null) must parse as an empty list, matching
+    // historical serde_yaml behavior, instead of failing the whole cloud-config.
+    use crate::util::yaml_compat_options;
+
+    let user_data: super::ProxmoxVECloudUserData = serde_saphyr::from_str_with_options(
+        "#cloud-config\nhostname: empty-keys\nssh_authorized_keys:\n",
+        yaml_compat_options(),
+    )
+    .expect("null ssh_authorized_keys should deserialize");
+
+    assert_eq!(user_data.hostname.as_deref(), Some("empty-keys"));
+    assert!(user_data.ssh_authorized_keys.is_empty());
+}
+
+#[test]
+fn test_null_network_address_and_subnets() {
+    // Blank `address:` / `subnets:` are YAML null; accept them as empty lists.
+    use crate::util::yaml_compat_options;
+
+    let network: super::ProxmoxVECloudNetworkConfig = serde_saphyr::from_str_with_options(
+        r#"
+config:
+  - type: physical
+    name: eth0
+    address:
+    subnets:
+      - type: dhcp
+"#,
+        yaml_compat_options(),
+    )
+    .expect("null address should deserialize");
+
+    assert_eq!(network.config.len(), 1);
+    assert!(network.config[0].address.is_empty());
+    assert_eq!(network.config[0].subnets.len(), 1);
+    assert_eq!(network.config[0].subnets[0].subnet_type, "dhcp");
+}
+
+#[test]
 fn test_network_dhcp() {
     let config = ProxmoxVECloudConfig::try_new(Path::new("tests/fixtures/proxmoxve/dhcp"))
         .expect("cannot parse config");
@@ -264,50 +304,50 @@ fn test_netplan_config_static() {
     let netplan = netplan.unwrap();
 
     // Parse the YAML to verify its structure
-    let parsed: serde_yaml::Value = serde_yaml::from_str(&netplan).expect("invalid YAML");
+    let parsed: serde_json::Value = serde_saphyr::from_str(&netplan).expect("invalid YAML");
 
     // Check network configuration
     let network = &parsed["network"];
-    assert!(network.is_mapping());
+    assert!(network.is_object());
 
     // Check ethernet interfaces
     let ethernets = &network["ethernets"];
-    assert!(ethernets.is_mapping());
+    assert!(ethernets.is_object());
 
     // Check eth0 configuration
     let eth0 = &ethernets["eth0"];
-    assert!(eth0.is_mapping());
+    assert!(eth0.is_object());
 
     // Verify static addresses
-    let addresses = eth0["addresses"].as_sequence().unwrap();
-    assert!(addresses.contains(&serde_yaml::Value::String("192.168.1.1/24".into())));
-    assert!(addresses.contains(&serde_yaml::Value::String(
+    let addresses = eth0["addresses"].as_array().unwrap();
+    assert!(addresses.contains(&serde_json::Value::String("192.168.1.1/24".into())));
+    assert!(addresses.contains(&serde_json::Value::String(
         "2001:db8:85a3::8a2e:370:0/24".into()
     )));
 
     // Verify nameservers
     let nameservers = &eth0["nameservers"]["addresses"];
     assert!(nameservers
-        .as_sequence()
+        .as_array()
         .unwrap()
-        .contains(&serde_yaml::Value::String("1.1.1.1".into())));
+        .contains(&serde_json::Value::String("1.1.1.1".into())));
     assert!(nameservers
-        .as_sequence()
+        .as_array()
         .unwrap()
-        .contains(&serde_yaml::Value::String("8.8.8.8".into())));
+        .contains(&serde_json::Value::String("8.8.8.8".into())));
 
     let eth1 = &ethernets["eth1"];
-    assert!(eth1.is_mapping());
+    assert!(eth1.is_object());
 
     let nameservers = &eth1["nameservers"]["addresses"];
     assert!(nameservers
-        .as_sequence()
+        .as_array()
         .unwrap()
-        .contains(&serde_yaml::Value::String("1.1.1.1".into())));
+        .contains(&serde_json::Value::String("1.1.1.1".into())));
     assert!(nameservers
-        .as_sequence()
+        .as_array()
         .unwrap()
-        .contains(&serde_yaml::Value::String("8.8.8.8".into())));
+        .contains(&serde_json::Value::String("8.8.8.8".into())));
 }
 
 #[test]
@@ -320,7 +360,7 @@ fn test_netplan_config_dhcp() {
     let netplan = netplan.unwrap();
 
     // Parse the YAML to verify its structure
-    let parsed: serde_yaml::Value = serde_yaml::from_str(&netplan).expect("invalid YAML");
+    let parsed: serde_json::Value = serde_saphyr::from_str(&netplan).expect("invalid YAML");
 
     // Check network configuration
     let network = &parsed["network"];
@@ -328,18 +368,18 @@ fn test_netplan_config_dhcp() {
     let eth0 = &ethernets["eth0"];
 
     // Verify DHCP configuration
-    assert_eq!(eth0["dhcp4"], serde_yaml::Value::Bool(true));
+    assert_eq!(eth0["dhcp4"], serde_json::Value::Bool(true));
 
     // Verify nameservers
     let nameservers = &eth0["nameservers"]["addresses"];
     assert!(nameservers
-        .as_sequence()
+        .as_array()
         .unwrap()
-        .contains(&serde_yaml::Value::String("1.1.1.1".into())));
+        .contains(&serde_json::Value::String("1.1.1.1".into())));
     assert!(nameservers
-        .as_sequence()
+        .as_array()
         .unwrap()
-        .contains(&serde_yaml::Value::String("8.8.8.8".into())));
+        .contains(&serde_json::Value::String("8.8.8.8".into())));
 }
 
 #[test]
@@ -351,12 +391,12 @@ fn test_netplan_config_dhcp_dual() {
     assert!(netplan.is_some());
     let netplan = netplan.unwrap();
 
-    let parsed: serde_yaml::Value = serde_yaml::from_str(&netplan).expect("invalid YAML");
+    let parsed: serde_json::Value = serde_saphyr::from_str(&netplan).expect("invalid YAML");
     let eth0 = &parsed["network"]["ethernets"]["eth0"];
 
     // Dual-stack DHCP enables both families in netplan.
-    assert_eq!(eth0["dhcp4"], serde_yaml::Value::Bool(true));
-    assert_eq!(eth0["dhcp6"], serde_yaml::Value::Bool(true));
+    assert_eq!(eth0["dhcp4"], serde_json::Value::Bool(true));
+    assert_eq!(eth0["dhcp6"], serde_json::Value::Bool(true));
 }
 
 #[test]

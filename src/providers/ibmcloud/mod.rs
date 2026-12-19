@@ -21,6 +21,7 @@ use std::str;
 use tempfile::TempDir;
 
 use crate::providers::MetadataProvider;
+use crate::util::{deserialize_null_default, yaml_compat_options};
 
 use mailparse::*;
 use serde::Deserialize;
@@ -152,8 +153,9 @@ impl IBMGen2Provider {
         if cloud_config.is_empty() {
             return Ok(Vec::new());
         }
-        let deserialized_cloud_config: VendorDataCloudConfig = serde_yaml::from_str(&cloud_config)
-            .context("failed to deserialize cloud-config content")?;
+        let deserialized_cloud_config: VendorDataCloudConfig =
+            serde_saphyr::from_str_with_options(&cloud_config, yaml_compat_options())
+                .context("failed to deserialize cloud-config content")?;
         Ok(deserialized_cloud_config.ssh_authorized_keys)
     }
 }
@@ -201,6 +203,7 @@ impl Drop for IBMGen2Provider {
 /// The vendor-data file is in MIME format, the cloud-config data is in YAML format.
 #[derive(Debug, Deserialize, Clone)]
 struct VendorDataCloudConfig {
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     ssh_authorized_keys: Vec<String>,
 }
 

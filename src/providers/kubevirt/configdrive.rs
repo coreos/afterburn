@@ -11,6 +11,7 @@ use std::path::Path;
 use std::str::FromStr;
 
 use crate::network::{self, DhcpSetting, NetworkRoute};
+use crate::util::deserialize_null_default;
 
 /// OpenStack network metadata format for `network_data.json`
 ///
@@ -20,13 +21,13 @@ use crate::network::{self, DhcpSetting, NetworkRoute};
 #[derive(Debug, Deserialize)]
 pub struct NetworkData {
     /// Network links (interfaces)
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub links: Vec<NetworkLink>,
     /// Network configurations
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub networks: Vec<NetworkConfig>,
     /// Network services (DNS, etc.)
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub services: Vec<NetworkService>,
 }
 
@@ -71,10 +72,10 @@ pub struct NetworkConfig {
     /// Network mask (for IPv4) or prefix length (for IPv6)
     pub netmask: Option<String>,
     /// Network routes
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub routes: Vec<OpenStackRoute>,
     /// DNS nameservers
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub dns_nameservers: Vec<String>,
     /// Network ID in OpenStack
     #[allow(dead_code)]
@@ -138,9 +139,10 @@ impl NetworkData {
             File::open(&network_config_path).context("failed to open network-config file")?;
         let reader = BufReader::new(file);
 
-        // serde_yaml can parse both YAML and JSON
+        // serde-saphyr can parse both YAML and JSON
         let config: NetworkData =
-            serde_yaml::from_reader(reader).context("failed to parse network-config file")?;
+            serde_saphyr::from_reader_with_options(reader, crate::util::yaml_compat_options())
+                .context("failed to parse network-config file")?;
 
         Ok(Some(config))
     }

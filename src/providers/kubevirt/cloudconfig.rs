@@ -90,7 +90,8 @@ impl KubeVirtCloudConfig {
     ///
     /// Metadata file contains a JSON or YAML object, corresponding to `MetaDataJSON`.
     pub fn parse_metadata(input: BufReader<File>) -> Result<MetaData> {
-        serde_yaml::from_reader(input).context("failed to parse metadata")
+        serde_saphyr::from_reader_with_options(input, crate::util::yaml_compat_options())
+            .context("failed to parse metadata")
     }
 }
 
