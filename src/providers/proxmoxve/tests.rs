@@ -168,11 +168,16 @@ fn test_network_kargs() {
     assert!(kargs.is_some());
     let kargs = kargs.unwrap();
 
-    // Check static IP configuration with gateway
-    assert!(kargs.contains("ip=192.168.1.1::192.168.1.254:255.255.255.0:::off"));
-    assert!(
-        kargs.contains("ip=[2001:db8:85a3::8a2e:370:0]::[2001:db8:85a3::8a2e:370:9999]:24:::off")
-    );
+    // Check static IP configuration with gateway. This fixture has two
+    // interfaces, so each address is pinned to its interface's MAC address.
+    assert!(kargs.contains("ip=192.168.1.1::192.168.1.254:255.255.255.0::01-23-45-67-89-00:off"));
+    assert!(kargs.contains(
+        "ip=[2001:db8:85a3::8a2e:370:0]::[2001:db8:85a3::8a2e:370:9999]:24::01-23-45-67-89-00:off"
+    ));
+    assert!(kargs.contains("ip=192.168.42.1::192.168.42.254:255.255.255.0::01-23-45-67-89-99:off"));
+    assert!(kargs.contains(
+        "ip=[2001:db8:85a3::8a2e:4242:0]::[2001:db8:85a3::8a2e:4242:9999]:24::01-23-45-67-89-99:off"
+    ));
 
     // Check nameservers: one karg each, not a comma-separated list. This
     // fixture has two interfaces sharing one nameserver list, so each address
@@ -180,6 +185,32 @@ fn test_network_kargs() {
     assert!(!kargs.contains("nameserver=1.1.1.1,8.8.8.8"));
     assert_eq!(kargs.matches("nameserver=1.1.1.1").count(), 1);
     assert_eq!(kargs.matches("nameserver=8.8.8.8").count(), 1);
+}
+
+#[test]
+fn test_network_kargs_multiple_interfaces() {
+    let config =
+        ProxmoxVECloudConfig::try_new(Path::new("tests/fixtures/proxmoxve/multiple-interfaces"))
+            .expect("cannot parse config");
+
+    let kargs = config
+        .rd_network_kargs()
+        .expect("cannot get network kargs")
+        .expect("no network kargs");
+
+    // Each interface's configuration must name that interface, or it all ends
+    // up on a single one.
+    let mut ip_kargs: Vec<&str> = kargs.split(' ').filter(|k| k.starts_with("ip=")).collect();
+    ip_kargs.sort_unstable();
+    assert_eq!(
+        ip_kargs,
+        [
+            "ip=10.10.10.50::10.10.10.1:255.255.255.0::bc-24-11-f3-cb-69:off",
+            "ip=192.168.0.5::192.168.0.1:255.255.255.0::bc-24-11-b6-83-88:off",
+            "ip=bc-24-11-7e-7f-2e:dhcp",
+        ]
+    );
+    assert_eq!(kargs.matches("nameserver=1.1.1.1").count(), 1);
 }
 
 #[test]

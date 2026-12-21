@@ -1,0 +1,4 @@
+#cloud-config
+hostname: dummy
+manage_etc_hosts: true
+fqdn: dummy.local.com

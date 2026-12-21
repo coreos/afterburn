@@ -1,0 +1,28 @@
+version: 1
+config:
+    - type: physical
+      name: eth0
+      mac_address: 'bc:24:11:b6:83:88'
+      subnets:
+          - type: static
+            address: '192.168.0.5'
+            netmask: '255.255.255.0'
+            gateway: '192.168.0.1'
+    - type: physical
+      name: eth1
+      mac_address: 'bc:24:11:f3:cb:69'
+      subnets:
+          - type: static
+            address: '10.10.10.50'
+            netmask: '255.255.255.0'
+            gateway: '10.10.10.1'
+    - type: physical
+      name: eth2
+      mac_address: 'bc:24:11:7e:7f:2e'
+      subnets:
+          - type: dhcp4
+    - type: nameserver
+      address:
+      - '1.1.1.1'
+      search:
+      - 'local.com'
