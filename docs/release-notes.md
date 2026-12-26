@@ -20,6 +20,7 @@ Minor changes:
 - DigitalOcean: Add the `DIGITALOCEAN_INSTANCE_ID` attribute
 - KubeVirt: Support `default` route destinations in NoCloud network config
 - ProxmoxVE: Accept user-data without a `hostname` key
+- ProxmoxVE: Apply each interface's network configuration to that interface when the VM has more than one
 
 Packaging changes:
 

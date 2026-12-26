@@ -190,7 +190,18 @@ impl MetadataProvider for ProxmoxVECloudConfig {
         let mut all_nameservers: Vec<IpAddr> = Vec::new();
 
         if let Ok(networks) = self.networks() {
+            // Without an interface in `ip=`, every argument lands on the same
+            // interface. With more than one interface, name each one by its
+            // MAC address: Proxmox VE always calls them `eth<N>`, which is not
+            // what the guest calls them. A single interface keeps the plain
+            // form, which older systemd-network-generator also understands.
+            let pin_to_mac = networks.len() > 1;
             for iface in networks {
+                let ifname = match iface.mac_address {
+                    Some(mac) if pin_to_mac => dracut_mac(&mac),
+                    _ => String::new(),
+                };
+
                 // Add IP configuration if static
                 for addr in iface.ip_addresses {
                     match addr {
@@ -201,16 +212,18 @@ impl MetadataProvider for ProxmoxVECloudConfig {
                                 .find(|r| r.destination.is_ipv4() && r.destination.prefix() == 0)
                             {
                                 kargs.push(format!(
-                                    "ip={}::{}:{}:::off",
+                                    "ip={}::{}:{}::{}:off",
                                     network.ip(),
                                     gateway.gateway,
-                                    network.mask()
+                                    network.mask(),
+                                    ifname
                                 ));
                             } else {
                                 kargs.push(format!(
-                                    "ip={}:::{}:::off",
+                                    "ip={}:::{}::{}:off",
                                     network.ip(),
-                                    network.mask()
+                                    network.mask(),
+                                    ifname
                                 ));
                             }
                         }
@@ -221,16 +234,18 @@ impl MetadataProvider for ProxmoxVECloudConfig {
                                 .find(|r| r.destination.is_ipv6() && r.destination.prefix() == 0)
                             {
                                 kargs.push(format!(
-                                    "ip={}::{}:{}:::off",
+                                    "ip={}::{}:{}::{}:off",
                                     dracut_addr(&IpAddr::V6(network.ip())),
                                     dracut_addr(&gateway.gateway),
-                                    network.prefix()
+                                    network.prefix(),
+                                    ifname
                                 ));
                             } else {
                                 kargs.push(format!(
-                                    "ip={}:::{}:::off",
+                                    "ip={}:::{}::{}:off",
                                     dracut_addr(&IpAddr::V6(network.ip())),
-                                    network.prefix()
+                                    network.prefix(),
+                                    ifname
                                 ));
                             }
                         }
@@ -239,10 +254,15 @@ impl MetadataProvider for ProxmoxVECloudConfig {
 
                 // Add DHCP configuration
                 if let Some(dhcp) = iface.dhcp {
-                    match dhcp {
-                        DhcpSetting::V4 => kargs.push("ip=dhcp".to_string()),
-                        DhcpSetting::V6 => kargs.push("ip=dhcp6".to_string()),
-                        DhcpSetting::Both => kargs.push("ip=any".to_string()),
+                    let method = match dhcp {
+                        DhcpSetting::V4 => "dhcp",
+                        DhcpSetting::V6 => "dhcp6",
+                        DhcpSetting::Both => "any",
+                    };
+                    if ifname.is_empty() {
+                        kargs.push(format!("ip={method}"));
+                    } else {
+                        kargs.push(format!("ip={ifname}:{method}"));
                     }
                 }
 
@@ -426,4 +446,13 @@ impl ProxmoxVECloudNetworkConfigEntry {
 
         Ok(iface)
     }
+}
+
+/// Format a MAC address for the interface field of a dracut `ip=` argument.
+///
+/// dracut, NetworkManager's nm-initrd-generator and systemd-network-generator
+/// all accept a MAC address there to match an interface, and the hyphenated
+/// form keeps the colons that separate the fields of `ip=` out of it.
+fn dracut_mac(mac: &MacAddr) -> String {
+    mac.to_string().replace(':', "-")
 }
