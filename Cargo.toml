@@ -43,7 +43,7 @@ anyhow = "1.0"
 base64 = "0.23"
 cfg-if = "1.0"
 clap = { version = "4", "default-features" = false, "features" = ["std", "cargo", "derive", "error-context", "help", "suggestions", "usage", "wrap_help"] }
-ipnetwork = ">= 0.17, < 0.22"
+ipnetwork = ">= 0.17, < 0.23"
 libc = "0.2"
 libflate = "<2.4"
 libsystemd = ">= 0.2.1, < 0.8.0"
@@ -67,7 +67,7 @@ tempfile = ">= 3.2, < 4"
 uzers = "0.12"
 vmw_backdoor = "0.2"
 xml = "1.4"
-zbus = ">= 2.3, < 6"
+zbus = ">= 2.3, < 7"
 
 [dev-dependencies]
 mockito = "1"
